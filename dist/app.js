@@ -81,51 +81,18 @@ function field(f,n){
  '<p>'+link(f.source,'Pinned syntax source')+' · '+link(f.official,'Published syntax page')+' · <button type="button" data-doc="'+esc(f.document||'fields')+'" data-copy="'+esc(f.path)+'">Copy field link</button></p></div></details>';
 }
 function assertionGuide(id,r){
- const rootContexts=['/ubl:Invoice | /cn:CreditNote','ubl-creditnote:CreditNote | ubl-invoice:Invoice'];
- let where='Apply the check separately to each XML node matched by the context below. Start reading relative paths from that node.';
- if(rootContexts.includes(r.context)){
-  where='Start at the Invoice or Credit Note element. A relative path starts with one of its children.';
- }else if(/^[\w-]+:[\w-]+$/.test(r.context)){
-  where='Run this check on each '+C(r.context)+' element. Read relative paths from that element.';
- }
-
- let check;
- if(!r.test){
-  check='Read the complete test in the pinned source. The official description above gives the requirement, but the full expression is too long to display here.';
- }else if(id==='BR-02' && rootContexts.includes(r.context) && r.test==="normalize-space(cbc:ID) != ''"){
-  check='Look at the document number in '+C('cbc:ID')+'. After XPath removes leading and trailing whitespace and collapses internal whitespace, some text must remain. For example, INV-104 passes. A missing number or a number containing only spaces fails.';
- }else if(id==='PEPPOL-EN16931-R003' && r.test==='cbc:BuyerReference or cac:OrderReference/cbc:ID'){
-  check='Look for either a buyer reference element or an ID element inside the order reference. One or both may be present. For example, an order reference with ID PO-42 passes even without a buyer reference. This expression checks element presence. An empty element can satisfy it.';
- }else if(id==='BR-AE-08' && r.source.endsWith('/38d693d71d28d813781323a6ca97324edcc4d239/rules/sch/CEN-EN16931-UBL.sch#L232')){
-  where='Run this check on a VAT breakdown category with code AE (reverse charge) and tax scheme VAT.';
-  check='Use the invoice-line branch when invoice lines exist, or the credit-note-line branch when credit note lines exist. Add the AE line net amounts and AE document charges, then subtract AE document allowances. The result must equal the taxable amount in this breakdown. For example, 100 in AE lines plus a 10 charge minus a 5 allowance gives 105, assuming both adjustments are also AE.';
- }else if(/^normalize-space\(([\w:/.-]+)\) != ''$/.test(r.test)){
-  const path=r.test.slice('normalize-space('.length,r.test.indexOf(')'));
-  check='Read '+C(path)+' at this location. It must contain some text after whitespace is trimmed and collapsed.';
- }else{
-  const presence=r.test.match(/^exists\((@?[\w:-]+(?:\/[\w:-]+)*)\)$/);
-  check=presence?'Check that '+C(presence[1])+' exists at this location. An empty value still counts as present.':
-   'Use the official description above for the requirement. At each matching location the XPath test must evaluate to true. Follow the complete expression for its conditions and exceptions.';
- }
-
- // Ignore quoted XPath literals when identifying built-in function calls.
- const expression=r.test.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"/g,' ');
- const functions=new Set(Array.from(expression.matchAll(/(?:^|[^\w.:-])([\w:-]+)\s*(?=\()/g),m=>m[1]));
- const definitions=[
-  ['exists','checks whether the sequence has any items. For an XML path, an empty element still counts as present.'],
-  ['not','reverses the truth value of its argument.'],
-  ['normalize-space','trims and collapses XML whitespace.'],
-  ['sum','adds the selected values.'],
-  ['round','rounds to the nearest whole number, with ties toward positive infinity.'],
-  ['xs:decimal','reads the value as a decimal number.']
- ];
- const operators=[];
- if(/\sand\s/.test(expression)) operators.push('and requires both conditions to hold.');
- if(/\sor\s/.test(expression)) operators.push('or requires at least one condition to hold.');
- const terms=definitions.filter(([name])=>functions.has(name)).map(([name,meaning])=>'<li>'+C(name+'()')+' '+meaning+'</li>').concat(operators.map(text=>'<li>'+text+'</li>')).join('');
- return '<section class="assertion-guide"><h3>Reading this assertion</h3><p><strong>Where to look.</strong> '+where+
-  '</p><p><strong>What must be true.</strong> '+check+'</p>'+(terms?'<ul>'+terms+'</ul>':'')+
-  '<p><small>Passing this assertion answers one check. Full document validation requires the other applicable checks as well.</small></p></section>';
+ if(!r.test) return 'Read the complete test in the pinned source below.';
+ if(id==='BR-02' && r.context==='/ubl:Invoice | /cn:CreditNote' && r.test==="normalize-space(cbc:ID) != ''")
+  return 'A document number like INV-104 passes. A missing or blank number fails.';
+ if(id==='PEPPOL-EN16931-R003' && r.test==='cbc:BuyerReference or cac:OrderReference/cbc:ID')
+  return 'Include a buyer reference or a purchase order number such as PO-42. This check accepts either field even if it is blank.';
+ if(id==='BR-AE-08' && r.source.endsWith('/38d693d71d28d813781323a6ca97324edcc4d239/rules/sch/CEN-EN16931-UBL.sch#L232'))
+  return 'Count only reverse-charge amounts. With 100 in net lines, a document charge of 10 and a document allowance of 5, the taxable amount must be 105.';
+ if(/^normalize-space\(([\w:/.-]+)\) != ''$/.test(r.test))
+  return 'The value must contain more than spaces. A missing or blank value fails.';
+ if(/^exists\((@?[\w:-]+(?:\/[\w:-]+)*)\)$/.test(r.test))
+  return 'The field must be included. An empty value still counts as present.';
+ return 'See the official description above for the requirement and the pinned source below for its exact conditions.';
 }
 function rule(id,rs){
  const descriptions=[...new Set(rs.map(r=>r.description))];
@@ -135,10 +102,9 @@ function rule(id,rs){
  (ruleNote[id]?'<p class="note">'+esc(ruleNote[id])+'</p>':'')+
  rs.map((r,i)=>(rs.length>1?'<h3>Assertion '+(i+1)+' · '+esc(r.layer)+' · '+esc(r.sev)+'</h3>':'')+
  '<span class="label">WHAT THIS RULE CHECKS</span><p>'+esc(r.description)+'</p>'+
- assertionGuide(id,r)+
  '<span class="label">SCHEMATRON CONTEXT</span><pre>'+esc(r.context)+'</pre><span class="label">ASSERTION TEST (XPATH)</span><pre>'+
- esc(r.test||'Long assertion. Follow the pinned source link for the complete expression.')+
- '</pre><p>'+link(r.source,'Pinned assertion source')+' · '+link(r.official,'Published rule page')+'</p>').join('')+'</div></details>';
+ esc(r.test||'Long assertion.')+
+ '</pre><p class="assertion-guide">'+esc(assertionGuide(id,r))+'</p><p>'+link(r.source,'Pinned assertion source')+' · '+link(r.official,'Published rule page')+'</p>').join('')+'</div></details>';
 }
 function codes(id,a){return '<details class="card" '+(exact?'open':'')+'><summary><strong>'+esc(id)+'</strong> '+B(a.codes.length+' codes')+' '+esc(a.title)+'</summary><div class="body"><p>Version '+esc(a.version||'not stated')+' · '+link(a.source,'Pinned code list')+' · '+link(a.official,'Published code list')+'</p><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>'+a.codes.map(([k,v])=>'<tr><td>'+C(k)+'</td><td>'+esc(v)+'</td></tr>').join('')+'</tbody></table></div></details>';}
 const lower=x=>String(x).toLowerCase();
