@@ -1,9 +1,5 @@
-
-# Generated from upstream sources; do not commit.
-/dist/reference.js
-
-# Generated from upstream sources; do not commit.
-/dist/reference.js
+__pycache__/
+*.pyc
 
 # Generated from upstream sources; do not commit.
 /dist/reference.js
