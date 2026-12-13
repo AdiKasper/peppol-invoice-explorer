@@ -7,6 +7,7 @@ commit=subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=Tr
 base='https://docs.peppol.eu/poacc/billing/3.0/'
 def source(p):return git+commit+'/'+str(p.relative_to(repo))
 def clean(s):return ' '.join((s or '').split())
+def term_ids(refs):return list(dict.fromkeys(t for ref in refs for t in re.findall(r'\b(?:BT|BG)-\d+\b',ref)))
 def loc(n):return E.QName(n).localname if isinstance(n.tag,str) else ''
 def tx(n,key):return next((clean(''.join(e.itertext())) for e in n if loc(e)==key),'')
 def children(n,k):return [e for e in n if loc(e)==k]
@@ -88,7 +89,7 @@ def rows(n,p,parent='',owner=None,syntax='ubl-invoice'):
  values=[[a.get('type'),clean(a.text)] for a in children(n,'Value')]
  oid=path.strip('/').split('/')[1:]
  official=base+'syntax/'+syntax+'/'+('/'.join(v.replace(':','-') if not v.startswith('@') else v[1:] for v in oid)+'/' if oid else '')
- F.append(dict(document='creditnotes' if syntax=='ubl-creditnote' else 'fields',path=path,name=tx(n,'Name') or term,kind='Attribute' if attribute else 'Group' if term.startswith('cac:') or tag=='Document' else 'Element',card=card,terms=ref['BUSINESS_TERM'],type=dtype,xml=chain,facets=limits,codes=ref['CODE_LIST'],rules=ref['RULE'],values=values,source=source(p)+'#L'+str(n.sourceline),official=official))
+ F.append(dict(document='creditnotes' if syntax=='ubl-creditnote' else 'fields',path=path,name=tx(n,'Name') or term,kind='Attribute' if attribute else 'Group' if term.startswith('cac:') or tag=='Document' else 'Element',card=card,terms=term_ids(ref['BUSINESS_TERM']),type=dtype,xml=chain,facets=limits,codes=ref['CODE_LIST'],rules=ref['RULE'],values=values,source=source(p)+'#L'+str(n.sourceline),official=official))
  for e in n:
   if loc(e) in ('Element','Attribute','Include'):rows(e,p,path,term,syntax)
 p=repo/'structure/syntax/ubl-invoice.xml'
