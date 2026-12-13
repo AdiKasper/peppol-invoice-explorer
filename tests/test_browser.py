@@ -85,3 +85,30 @@ class BrowserTests(unittest.TestCase):
                 card = self.page.locator('details[open]')
                 expect(card.locator('summary')).to_contain_text('BT-1')
                 self.assertEqual(card.locator('[data-jump="rules"]').all_text_contents(), ['BR-02'])
+
+    def test_assertion_reading_guide(self):
+        cases = [
+            ('BR-02', 'INV-104', "normalize-space(cbc:ID) != ''"),
+            ('PEPPOL-EN16931-R003', 'PO-42', 'cbc:BuyerReference or cac:OrderReference/cbc:ID'),
+            ('BR-AE-08', '105', 'exists(//cac:InvoiceLine)'),
+            ('BR-63', 'An empty value still counts as present', 'exists(@schemeID)'),
+            ('BR-CL-08', 'complete test in the pinned source', 'Long assertion.'),
+        ]
+        self.page.set_viewport_size({'width': 390, 'height': 844})
+        for rule, explanation, raw in cases:
+            with self.subTest(rule=rule):
+                self.page.goto(URL + '#' + urlencode({'section': 'rules', 'id': rule}), timeout=15000)
+                card = self.page.locator('details[open]')
+                expect(card.get_by_role('heading', name='Reading this assertion')).to_be_visible()
+                expect(card.locator('.assertion-guide')).to_contain_text(explanation)
+                expect(card.locator('summary')).to_contain_text(rule)
+                summary = self.page.locator('.rule-card summary')
+                summary.focus()
+                summary.press('Enter')
+                expect(self.page.locator('.assertion-guide')).to_be_hidden()
+                summary.press('Enter')
+                expect(card.locator('.assertion-guide')).to_be_visible()
+                self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 390)
+                expect(card.locator('pre').last).to_contain_text(raw)
+                expect(card.get_by_role('link', name='Pinned assertion source')).to_have_attribute(
+                    'href', re.compile(r'/38d693d71d28d813781323a6ca97324edcc4d239/.+#L\d+$'))
