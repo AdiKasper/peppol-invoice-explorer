@@ -98,6 +98,10 @@ p=repo/'structure/syntax/ubl-creditnote.xml'
 rows(children(E.parse(str(p)).getroot(),'Document')[0],p,syntax='ubl-creditnote')
 for f in F:
  f['linked']=[i for i in f['rules'] if i in R]
+ # The BT-1 syntax declares its rules. A bare cbc:ID also matches unrelated identifiers.
+ if f['path'] in ('/ubl:Invoice/cbc:ID', '/ubl:CreditNote/cbc:ID'):
+  f['hint']=[]
+  continue
  f['hint']=[i for i,rs in R.items() if i not in f['rules'] and any(f['path'].split('/')[-1] in v['tokens'] and not re.match(r'^/?(?:ubl-creditnote:CreditNote|\(ubl-creditnote:CreditNote\))/[^|]+$',v['context']) for v in rs)] if f['kind']!='Group' else []
 fpaths=[f['path'] for f in F]
 print('nodes',len(F),'unique paths',len(set(fpaths)),'BT/BG',len({t for f in F for t in f['terms']}),'rules',len(R),'checks',sum(len(v) for v in R.values()),'lists',len(L),'codes',sum(len(l['codes']) for l in L.values()))

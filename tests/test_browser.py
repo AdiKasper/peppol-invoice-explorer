@@ -76,3 +76,12 @@ class BrowserTests(unittest.TestCase):
         expect(card).to_contain_text('A buyer reference or purchase order reference')
         card.click()
         expect(self.page.get_by_role('link', name='Pinned assertion source')).to_be_visible()
+
+    def test_document_number_rule_links(self):
+        for section, root in [('fields', 'Invoice'), ('creditnotes', 'CreditNote')]:
+            with self.subTest(document=root):
+                path = f'/ubl:{root}/cbc:ID'
+                self.page.goto(URL + '#' + urlencode({'section': section, 'id': path}), timeout=15000)
+                card = self.page.locator('details[open]')
+                expect(card.locator('summary')).to_contain_text('BT-1')
+                self.assertEqual(card.locator('[data-jump="rules"]').all_text_contents(), ['BR-02'])
