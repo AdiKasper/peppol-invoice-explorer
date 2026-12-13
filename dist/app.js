@@ -28,6 +28,7 @@ const ruleNote={
 let mode='fields',visible=45,exact=null;
 $('#source').href=D.source;
 const sets={fields:['All rows','Business terms','Business groups','Elements','Attributes','Required under parent','Optional under parent','Has code list'],rules:['All rules','EN 16931','Peppol','Fatal','Warning','Length, pattern, or precision'],lists:['All code lists']};
+sets.creditnotes=sets.fields;
 function scope(r){
  if(!r.context)return 'See source';
  const isC=/ubl-creditnote:CreditNote/.test(r.context), isI=/ubl-invoice:Invoice/.test(r.context);
@@ -35,12 +36,12 @@ function scope(r){
 }
 function hash(){const p=new URLSearchParams(location.hash.slice(1));return [p.get('section'),p.get('id')]}
 function setMode(next,id=null,write=true){
- mode=['fields','rules','lists','about'].includes(next)?next:'fields';exact=id;visible=45;
+ mode=['fields','creditnotes','rules','lists','about'].includes(next)?next:'fields';exact=id;visible=45;
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-current',String(b.dataset.mode===mode));
  $('#tools').hidden=mode==='about';
  $('#query').value=id??'';
- $('#query').placeholder={fields:'Try BT-10, Buyer reference, or cbc:BuyerReference',rules:'Try DE-R-015, BuyerReference, or string-length',lists:'Try ISO4217, payment, or EUR'}[mode]??'';
- $('#search-label').textContent={fields:'Find a field',rules:'Find a rule',lists:'Find a code list'}[mode]??'';
+ $('#query').placeholder={fields:'Try BT-10, Buyer reference, or cbc:BuyerReference',creditnotes:'Try BT-3, Credit note type code, or cbc:CreditedQuantity',rules:'Try DE-R-015, BuyerReference, or string-length',lists:'Try ISO4217, payment, or EUR'}[mode]??'';
+ $('#search-label').textContent={fields:'Find an invoice field',creditnotes:'Find a credit note field',rules:'Find a rule',lists:'Find a code list'}[mode]??'';
  $('#filter').innerHTML=(sets[mode]??[]).map(x=>'<option>'+esc(x)+'</option>').join('');
  $('#filter').hidden=mode==='lists';
  if(write){const p=new URLSearchParams({section:mode});if(id)p.set('id',id);history.replaceState(null,'','#'+p)}
@@ -54,8 +55,8 @@ function field(f,n){
  let length=f.kind==='Group'?'Not applicable.':facets||'No XSD length or precision facet found for this type.';
  if(f.type==='Date')length+=' Date format: '+C('YYYY-MM-DD')+'; see F001.';
  if(checked.length&&f.kind!=='Group')length+=' See '+checked.length+' matched length, format, or precision rule'+(checked.length===1?'':'s')+' below; conditions apply.';
- const notes=f.terms.map(t=>fieldNote[t]).filter(Boolean);
- const share=button('fields',f.path);
+ const notes=f.terms.filter(t=>f.document!=='creditnotes'||!['BT-9','BT-22'].includes(t)).map(t=>fieldNote[t]).filter(Boolean);
+
  return '<details class="card" '+(exact?'open':'')+'><summary>'+f.terms.map(B).join('')+'<strong>'+esc(f.name)+'</strong> '+B(f.card)+'<code class="path">'+esc(f.path)+'</code></summary><div class="body"><div class="two">'+cell('Peppol cardinality · relative to parent',esc(f.card+' · '+f.kind))+cell('Semantic data type',esc(f.type||'Not specified for this row'))+cell('UBL 2.1 XSD type chain',f.xml.length?f.xml.map(C).join(' › '):'Not resolved; see source schema')+cell('Length, format & precision',length)+'</div>'+
  (notes.length?'<p class="note">'+notes.map(esc).join(' ')+'</p>':'')+
  (f.values.length?'<h3>Published examples and defaults</h3><p>'+f.values.map(([k,v])=>B(k)+C(v)).join('<br>')+'</p>':'')+
@@ -63,21 +64,21 @@ function field(f,n){
  '<h3>Direct and curated rules</h3><div class="links">'+(refs.length?refs.map(k=>D.rules[k]?button('rules',k):B(k)).join(' '):'No direct rule reference in the syntax source.')+'</div>'+
  (checked.length?'<h3>Length, format and precision candidates</h3><div class="links">'+buttons('rules',checked)+'</div>':'')+
  (hints.length?'<h3>Other rules mentioning this XML name</h3><small>Candidate matches only. Check the assertion context, especially for repeated names such as cbc:ID.</small><div class="links">'+buttons('rules',hints)+'</div>':'')+
- '<p>'+link(f.source,'Pinned syntax source')+' · '+link(f.official,'Published syntax page')+' · <button type="button" data-copy="'+esc(f.path)+'">Copy field link</button></p></div></details>';
+ '<p>'+link(f.source,'Pinned syntax source')+' · '+link(f.official,'Published syntax page')+' · <button type="button" data-doc="'+esc(f.document||'fields')+'" data-copy="'+esc(f.path)+'">Copy field link</button></p></div></details>';
 }
 function rule(id,rs){return '<details class="card" '+(exact?'open':'')+'><summary><strong>'+esc(id)+'</strong> '+[...new Set(rs.map(r=>r.sev))].map(B).join('')+rs.map(r=>B(r.layer)).slice(0,1).join('')+(ruleNote[id]?' <span>'+esc(ruleNote[id])+'</span>':'')+'</summary><div class="body">'+rs.map(r=>'<p>'+esc(scope(r))+'</p><span class="label">SCHEMATRON CONTEXT</span><pre>'+esc(r.context)+'</pre><span class="label">ASSERTION TEST (XPATH)</span><pre>'+esc(r.test||'Long assertion. Follow the pinned source link for the complete expression.')+'</pre><p>'+link(r.source,'Pinned assertion, including its message')+' · '+link(r.official,'Published rule page')+'</p>').join('')+'</div></details>';}
 function codes(id,a){return '<details class="card" '+(exact?'open':'')+'><summary><strong>'+esc(id)+'</strong> '+B(a.codes.length+' codes')+' '+esc(a.title)+'</summary><div class="body"><p>Version '+esc(a.version||'not stated')+' · '+link(a.source,'Pinned code list')+' · '+link(a.official,'Published code list')+'</p><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>'+a.codes.map(([k,v])=>'<tr><td>'+C(k)+'</td><td>'+esc(v)+'</td></tr>').join('')+'</tbody></table></div></details>';}
 const lower=x=>String(x).toLowerCase();
 function render(){
  if(mode==='about'){
- $('#results').innerHTML='<article class="card body"><h2>Scope and sources</h2><p>This is an independent lookup for the UBL 2.1 Invoice syntax of Peppol BIS Billing, pinned to OpenPeppol tag <strong>3.0.22</strong>. The published schedule lists the hotfix as mandatory from 14 December 2026 and the full November release (3.1.0) from 22 February 2027. Check the timetable for the application date and jurisdiction.</p><ul><li>'+link(D.source,'Pinned OpenPeppol repository')+'</li><li>'+link('https://peppol.org/documentation/technical-documentation/post-award-documentation/','Official release timetable')+'</li><li>'+link('https://docs.oasis-open.org/ubl/os-UBL-2.1/UBL-2.1.html','OASIS UBL 2.1 and XSDs')+'</li></ul><p>All rows in the tagged Peppol Invoice syntax, including reused sections and attributes, are indexed. Cardinality is local to the parent and can be tightened by business rules. The validation reference indexes the two UBL Schematron sets, which also contain shared and CreditNote-only checks. Inspect the context to determine applicability. Code-list membership alone does not establish that a value is allowed in every scenario.</p><p>Length is reported from resolvable XSD facets, documented formats and related business rules; absence of an XSD facet is not proof that an invoice network, receiver or country imposes no limit. Match-by-tag results are leads, not an exhaustive per-field validation map. This app explains validation rules; it does not run them against invoice XML. It excludes SAP mappings, standalone CreditNote syntax, alternate profiles and envelope validation.</p></article>';return;
+ $('#results').innerHTML='<article class="card body"><h2>Scope and sources</h2><p>This is an independent lookup for the UBL 2.1 Invoice and Credit Note syntax of Peppol BIS Billing, pinned to OpenPeppol tag <strong>3.0.22</strong>. The published schedule lists the hotfix as mandatory from 14 December 2026 and the full November release (3.1.0) from 22 February 2027. Check the timetable for the application date and jurisdiction.</p><ul><li>'+link(D.source,'Pinned OpenPeppol repository')+'</li><li>'+link('https://peppol.org/documentation/technical-documentation/post-award-documentation/','Official release timetable')+'</li><li>'+link('https://docs.oasis-open.org/ubl/os-UBL-2.1/UBL-2.1.html','OASIS UBL 2.1 and XSDs')+'</li></ul><p>All rows in the tagged Peppol Invoice and Credit Note syntax, including reused sections and attributes, are indexed. Cardinality is local to the parent and can be tightened by business rules. The validation reference indexes the two UBL Schematron sets, which contain shared and document-specific checks. Inspect the context to determine applicability. Code-list membership alone does not establish that a value is allowed in every scenario.</p><p>Length is reported from resolvable XSD facets, documented formats and related business rules; absence of an XSD facet is not proof that an invoice network, receiver or country imposes no limit. Match-by-tag results are leads, not an exhaustive per-field validation map. This app explains validation rules; it does not run them against invoice XML. It excludes SAP mappings, alternate profiles and envelope validation.</p></article>';return;
  }
  const q=lower($('#query').value.trim()),f=$('#filter').value;
  const match=(xs)=>!q||xs.some(x=>lower(x).includes(q));
  const codeish=/^(?:bt|bg)-\d+$/i.test(q);
  let found,show;
- if(mode==='fields'){
- found=D.fields.filter(a=>(exact?a.path===exact:codeish?a.terms.some(t=>lower(t)===q):match([a.name,a.path,a.type,...a.terms,...a.rules,...a.codes]))&&
+ if(mode==='fields'||mode==='creditnotes'){
+ found=D[mode].filter(a=>(exact?a.path===exact:codeish?a.terms.some(t=>lower(t)===q):match([a.name,a.path,a.type,...a.terms,...a.rules,...a.codes]))&&
  ({'Business terms':a.terms.some(t=>t.startsWith('BT-')),'Business groups':a.terms.some(t=>t.startsWith('BG-')),Elements:a.kind==='Element',Attributes:a.kind==='Attribute','Required under parent':!a.card.startsWith('0'),'Optional under parent':a.card.startsWith('0'),'Has code list':a.codes.length}[f]??true));show=field;
  }else if(mode==='rules'){
  found=Object.entries(D.rules).filter(([k,rs])=>(exact?k===exact:match([k,ruleNote[k]??'',...rs.flatMap(r=>[r.context,r.test,r.layer])]))&&
@@ -92,6 +93,6 @@ function render(){
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b)setMode(b.dataset.mode)});
 $('#query').addEventListener('input',()=>{exact=null;visible=45;const p=new URLSearchParams({section:mode});history.replaceState(null,'','#'+p);render()});
 $('#filter').addEventListener('change',()=>{visible=45;render()});
-$('#results').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='more'){visible+=45;render();return}if(b.dataset.jump){setMode(b.dataset.jump,b.dataset.id);$('#search-label').scrollIntoView({block:'nearest'});return}if(b.dataset.copy){const u=new URL(location.href);u.hash=new URLSearchParams({section:'fields',id:b.dataset.copy});try{await navigator.clipboard.writeText(u.href);b.textContent='Copied'}catch{history.replaceState(null,'',u);b.textContent='Link is in address bar'}}});
+$('#results').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='more'){visible+=45;render();return}if(b.dataset.jump){setMode(b.dataset.jump,b.dataset.id);$('#search-label').scrollIntoView({block:'nearest'});return}if(b.dataset.copy){const u=new URL(location.href);u.hash=new URLSearchParams({section:b.dataset.doc||'fields',id:b.dataset.copy});try{await navigator.clipboard.writeText(u.href);b.textContent='Copied'}catch{history.replaceState(null,'',u);b.textContent='Link is in address bar'}}});
 addEventListener('hashchange',()=>setMode(...hash(),false));
 setMode(...hash(),false);
