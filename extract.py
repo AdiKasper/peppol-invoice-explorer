@@ -62,7 +62,10 @@ for layer,file in [('EN 16931','CEN-EN16931-UBL.sch'),('Peppol','PEPPOL-EN16931-
   rid=n.get('id'); context=clean(n.getparent().get('context'))
   if not rid:continue
   test=clean(n.get('test'))
-  R.setdefault(rid,[]).append(dict(layer=layer,sev=n.get('flag') or n.get('role') or 'Not specified',context=context,test=test if len(test)<1700 else '',tokens=sorted(set(re.findall(r'(?:cbc|cac):[\w-]+|@[\w-]+',context+' '+test))),length=bool(re.search('string-length|matches\\(|fractionDigits|decimal',test,re.I)),source=source(p)+'#L'+str(n.sourceline),official=base+'rules/'+route+'/'+rid+'/'))
+  message=clean(''.join(n.itertext()))
+  description=re.sub(r'^\s*\['+re.escape(rid)+r'\]\s*[-–:]?\s*','',message,flags=re.I).strip()
+  assert description, f'Missing assertion description: {rid}'
+  R.setdefault(rid,[]).append(dict(description=description,layer=layer,sev=n.get('flag') or n.get('role') or 'Not specified',context=context,test=test if len(test)<1700 else '',tokens=sorted(set(re.findall(r'(?:cbc|cac):[\w-]+|@[\w-]+',context+' '+test))),length=bool(re.search('string-length|matches\\(|fractionDigits|decimal',test,re.I)),source=source(p)+'#L'+str(n.sourceline),official=base+'rules/'+route+'/'+rid+'/'))
 L={}
 for p in sorted((repo/'structure/codelist').glob('*.xml')):
  n=E.parse(str(p)).getroot(); k=tx(n,'Identifier')
