@@ -92,6 +92,7 @@ class BrowserTests(unittest.TestCase):
             ('PEPPOL-EN16931-R003', 'PO-42', 'cbc:BuyerReference or cac:OrderReference/cbc:ID'),
             ('BR-AE-08', '105', 'exists(//cac:InvoiceLine)'),
             ('BR-63', 'An empty value still counts as present', 'exists(@schemeID)'),
+            ('BR-CO-16', 'exact conditions', 'exists(cbc:PrepaidAmount)'),
             ('BR-CL-08', 'complete test in the pinned source', 'Long assertion.'),
         ]
         self.page.set_viewport_size({'width': 390, 'height': 844})
@@ -99,7 +100,12 @@ class BrowserTests(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.page.goto(URL + '#' + urlencode({'section': 'rules', 'id': rule}), timeout=15000)
                 card = self.page.locator('details[open]')
-                expect(card.get_by_role('heading', name='Reading this assertion')).to_be_visible()
+                guide = card.locator('.assertion-guide')
+                self.assertLessEqual(len(guide.inner_text().split()), 35)
+                self.assertTrue(guide.evaluate("""note =>
+                    note.previousElementSibling === note.parentElement.querySelectorAll('pre')[1] &&
+                    note.nextElementSibling.querySelector('a')?.textContent === 'Pinned assertion source'
+                """))
                 expect(card.locator('.assertion-guide')).to_contain_text(explanation)
                 expect(card.locator('summary')).to_contain_text(rule)
                 summary = self.page.locator('.rule-card summary')
