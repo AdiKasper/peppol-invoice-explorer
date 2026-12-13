@@ -29,11 +29,6 @@ let mode='fields',visible=45,exact=null;
 $('#source').href=D.source;
 const sets={fields:['All rows','Business terms','Business groups','Elements','Attributes','Required under parent','Optional under parent','Has code list'],rules:['All rules','EN 16931','Peppol','Fatal','Warning','Length, pattern, or precision'],lists:['All code lists']};
 sets.creditnotes=sets.fields;
-function scope(r){
- if(!r.context)return 'See source';
- const isC=/ubl-creditnote:CreditNote/.test(r.context), isI=/ubl-invoice:Invoice/.test(r.context);
- return isI&&isC?'Invoice and CreditNote mentioned':isC?'CreditNote mentioned; inspect context':isI?'Invoice mentioned':'Shared or element-level context';
-}
 function hash(){const p=new URLSearchParams(location.hash.slice(1));return [p.get('section'),p.get('id')]}
 function setMode(next,id=null,write=true){
  mode=['fields','creditnotes','rules','lists','about'].includes(next)?next:'fields';exact=id;visible=45;
@@ -66,7 +61,18 @@ function field(f,n){
  (hints.length?'<h3>Other rules mentioning this XML name</h3><small>Candidate matches only. Check the assertion context, especially for repeated names such as cbc:ID.</small><div class="links">'+buttons('rules',hints)+'</div>':'')+
  '<p>'+link(f.source,'Pinned syntax source')+' · '+link(f.official,'Published syntax page')+' · <button type="button" data-doc="'+esc(f.document||'fields')+'" data-copy="'+esc(f.path)+'">Copy field link</button></p></div></details>';
 }
-function rule(id,rs){return '<details class="card" '+(exact?'open':'')+'><summary><strong>'+esc(id)+'</strong> '+[...new Set(rs.map(r=>r.sev))].map(B).join('')+rs.map(r=>B(r.layer)).slice(0,1).join('')+(ruleNote[id]?' <span>'+esc(ruleNote[id])+'</span>':'')+'</summary><div class="body">'+rs.map(r=>'<p>'+esc(scope(r))+'</p><span class="label">SCHEMATRON CONTEXT</span><pre>'+esc(r.context)+'</pre><span class="label">ASSERTION TEST (XPATH)</span><pre>'+esc(r.test||'Long assertion. Follow the pinned source link for the complete expression.')+'</pre><p>'+link(r.source,'Pinned assertion, including its message')+' · '+link(r.official,'Published rule page')+'</p>').join('')+'</div></details>';}
+function rule(id,rs){
+ const descriptions=[...new Set(rs.map(r=>r.description))];
+ return '<details class="card rule-card" '+(exact?'open':'')+'><summary><strong>'+esc(id)+'</strong> '+
+ [...new Set(rs.map(r=>r.sev))].map(B).join('')+[...new Set(rs.map(r=>r.layer))].map(B).join('')+
+ '<span class="rule-description">'+esc(descriptions[0])+(descriptions.length>1?' <small class="rule-variants">Expand for other assertion descriptions.</small>':'')+'</span></summary><div class="body">'+
+ (ruleNote[id]?'<p class="note">'+esc(ruleNote[id])+'</p>':'')+
+ rs.map((r,i)=>(rs.length>1?'<h3>Assertion '+(i+1)+' · '+esc(r.layer)+' · '+esc(r.sev)+'</h3>':'')+
+ '<span class="label">WHAT THIS RULE CHECKS</span><p>'+esc(r.description)+'</p>'+
+ '<span class="label">SCHEMATRON CONTEXT</span><pre>'+esc(r.context)+'</pre><span class="label">ASSERTION TEST (XPATH)</span><pre>'+
+ esc(r.test||'Long assertion. Follow the pinned source link for the complete expression.')+
+ '</pre><p>'+link(r.source,'Pinned assertion source')+' · '+link(r.official,'Published rule page')+'</p>').join('')+'</div></details>';
+}
 function codes(id,a){return '<details class="card" '+(exact?'open':'')+'><summary><strong>'+esc(id)+'</strong> '+B(a.codes.length+' codes')+' '+esc(a.title)+'</summary><div class="body"><p>Version '+esc(a.version||'not stated')+' · '+link(a.source,'Pinned code list')+' · '+link(a.official,'Published code list')+'</p><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>'+a.codes.map(([k,v])=>'<tr><td>'+C(k)+'</td><td>'+esc(v)+'</td></tr>').join('')+'</tbody></table></div></details>';}
 const lower=x=>String(x).toLowerCase();
 function render(){
@@ -81,7 +87,7 @@ function render(){
  found=D[mode].filter(a=>(exact?a.path===exact:codeish?a.terms.some(t=>lower(t)===q):match([a.name,a.path,a.type,...a.terms,...a.rules,...a.codes]))&&
  ({'Business terms':a.terms.some(t=>t.startsWith('BT-')),'Business groups':a.terms.some(t=>t.startsWith('BG-')),Elements:a.kind==='Element',Attributes:a.kind==='Attribute','Required under parent':!a.card.startsWith('0'),'Optional under parent':a.card.startsWith('0'),'Has code list':a.codes.length}[f]??true));show=field;
  }else if(mode==='rules'){
- found=Object.entries(D.rules).filter(([k,rs])=>(exact?k===exact:match([k,ruleNote[k]??'',...rs.flatMap(r=>[r.context,r.test,r.layer])]))&&
+ found=Object.entries(D.rules).filter(([k,rs])=>(exact?k===exact:match([k,ruleNote[k]??'',...rs.flatMap(r=>[r.description,r.context,r.test,r.layer])]))&&
  (f==='All rules'||rs.some(r=>r.layer===f||lower(r.sev)===lower(f)||(f.startsWith('Length')&&r.length))));show=([k,a])=>rule(k,a);
  }else{
  found=Object.entries(D.lists).filter(([k,a])=>exact?k===exact:match([k,a.title,...a.codes.map(x=>x[0])]));show=([k,a])=>codes(k,a);
